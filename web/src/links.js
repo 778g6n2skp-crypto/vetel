@@ -39,7 +39,7 @@ export function pack(sdp) {
   const hex = pick(sdp, /a=fingerprint:sha-256 ([0-9A-F:]+)/i)
   const c = [...sdp.matchAll(/a=candidate:\S+ 1 udp \d+ (\S+) (\d+) typ host/gi)].map(m => m[1] + ' ' + m[2])
   const v4 = c.filter(x => /^\d+\./.test(x) && !x.startsWith('127.'))
-  return ['V1', pick(sdp, /a=ice-ufrag:(\S+)/), pick(sdp, /a=ice-pwd:(\S+)/), hex.replace(/:/g, ''), ...(v4.length ? v4 : c).slice(0, 4)].join('|')
+  return ['V1', pick(sdp, /a=ice-ufrag:(\S+)/), pick(sdp, /a=ice-pwd:(\S+)/), hex.replace(/:/g, ''), ...(v4.length ? v4 : c).slice(0, v4.length ? 3 : 1)].join('|')
 }
 export function unpack(t, answer) {
   const [v, u, p, f, ...c] = t.split('|')
@@ -54,12 +54,13 @@ const gathered = pc => new Promise(r => {
 })
 export class LocalLink {
   net = false
-  constructor(mesh, central, onState) {
+  constructor(mesh, central, onState, peer = 0) {
+    this.peer = peer
     this.mesh = mesh; this.central = central
     this.pc = new RTCPeerConnection()
     this.dc = this.pc.createDataChannel('v', { negotiated: true, id: 1, ordered: false, maxRetransmits: 2 })
     this.dc.binaryType = 'arraybuffer'
-    this.dc.onopen = () => { this.open = true; mesh.add(this); onState?.(true) }
+    this.dc.onopen = () => { this.open = true; mesh.add(this); if (peer) mesh.links.set(this, peer); onState?.(true) }
     this.dc.onclose = () => this.close(onState)
     this.dc.onmessage = e => mesh.receive(this, new Uint8Array(e.data), performance.now())
     this.pc.onconnectionstatechange = () => this.pc.connectionState === 'failed' && this.close(onState)

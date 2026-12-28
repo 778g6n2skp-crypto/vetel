@@ -14,7 +14,7 @@ ok(hex(enc) === v[2] && String(C.Adpcm.decode(enc).reduce((h, s) => (Math.imul(h
 ok(hex(await C.seal(ch, 1, 0x01020304, 0x0a0b0c0d, 7, enc)) === v[4], 'titkositott csomag egyezik')
 
 const broker = await Aedes.createBroker()
-const ws = createServer(); new WebSocketServer({ server: ws }).on('connection', (s, r) => broker.handle(createWebSocketStream(s), r))
+const ws = createServer(); const wss = new WebSocketServer({ server: ws }); wss.on('connection', (s, r) => broker.handle(createWebSocketStream(s), r))
 await new Promise(r => ws.listen(9001, r))
 const T = { html: 'text/html', js: 'text/javascript', png: 'image/png', webmanifest: 'application/json' }
 await new Promise(r => createServer((q, s) => { let f = 'dist' + q.url.split('?')[0]; if (f.endsWith('/')) f += 'index.html'; if (!existsSync(f)) { s.writeHead(404); return s.end() } s.writeHead(200, { 'content-type': T[f.split('.').pop()] }); s.end(readFileSync(f)) }).listen(9000, r))
@@ -54,7 +54,23 @@ for (const j of [j1, j2]) {
   const an = await h.evaluate(x => vetel.hostGot(x), j.o || o); await j.evaluate(x => vetel.joinGot(x), an)
 }
 ok(await sees(h, 2) && await sees(j1, 2) && await sees(j2, 2), 'net nelkul, QR utan harman latjak egymast')
-await j1.evaluate(() => document.getElementById('pair').close()); await talk(j1, 100)
+await j1.evaluate(() => { document.getElementById('pair').close(); document.getElementById('trip').close() }); await talk(j1, 100)
 ok(await hears(j2), 'net nelkul a kozponton at megszolal'); await j1.mouse.up()
 await h.waitForTimeout(500); await h.context().setOffline(true); await h.reload(); ok(await h.title() === 'Vétel', 'net nelkul is megnyilik')
+const eight = []
+for (let i = 1; i <= 8; i++) eight.push(await phone('T' + i, undefined, 'nyolcan'))
+const T0 = Date.now(); for (const p of eight) await p.click('#offline')
+const all = n => Promise.all(eight.map(p => p.waitForFunction(n => vetel.state().trip === n, n, { timeout: 45000 }).then(() => true, () => false))).then(r => r.every(Boolean))
+ok(await all(7), `8 telefon magatol osszekapcsolodik, ${Math.round((Date.now() - T0) / 1000)} mp`)
+await eight[0].screenshot({ path: '/tmp/w4.png' })
+for (const p of eight) await p.click('#tripclose')
+broker.close(); ws.closeAllConnections?.(); for (const c of wss.clients) c.terminate(); wss.close(); ws.close()
+await eight[0].waitForFunction(() => !vetel.state().netUp, null, { timeout: 9000 }); await eight[0].waitForTimeout(17000)
+ok((await st(eight[0])).peers.length === 7, 'elment a net, 17 mp mulva is mind a 7 tars latszik')
+await talk(eight[2], 100); const h8 = await Promise.all(eight.filter((_, i) => i !== 2).map(hears)); await eight[2].mouse.up()
+ok(h8.every(Boolean), 'net nelkul mind a heten halljak')
+await eight[0].waitForTimeout(3000)
+await eight[1].evaluate(() => vetel.trip.breakOne()); await eight[0].waitForTimeout(500)
+ok(await all(7), 'megszakadt kapcsolat net nelkul is magatol helyreall')
+await eight[0].screenshot({ path: '/tmp/w5.png' })
 console.log(process.exitCode ? 'VAN HIBA' : 'MIND JO'); process.exit()

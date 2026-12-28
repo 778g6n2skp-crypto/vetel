@@ -2,12 +2,13 @@ import jsQR from 'jsqr'
 import qrcode from 'qrcode-generator'
 import { Adpcm, channel, FRAME, Fx, Jitter, Mesh } from './core.js'
 import { LocalLink, NetLink } from './links.js'
+import { Trip } from './trip.js'
 
 const $ = id => document.getElementById(id)
 const mem = {}
 const store = { get(k) { try { return localStorage.getItem(k) ?? mem[k] ?? '' } catch { return mem[k] ?? '' } }, set(k, v) { mem[k] = String(v); try { localStorage.setItem(k, v) } catch { } } }
 let freq = store.get('freq') === '' ? 5 : +store.get('freq')
-let on = false, mesh, net, ctx, stream, talking = false, level = 0, notice = '', wake, pair = null
+let on = false, trip, mesh, net, ctx, stream, talking = false, level = 0, notice = '', wake, pair = null
 let locals = []
 const jitter = new Jitter(Fx.squelch())
 const text = f => '446.' + String(f).padStart(2, '0')
@@ -67,6 +68,11 @@ function micClose() {
   mode('playback'); ctx?.resume()
 }
 
+// Osszekapcsolodas kozben is nyitva kell lennie a mikrofonnak: a bongeszo csak igy adja ki a helyi cimet.
+let holds = 0
+async function micHold() { if (!holds++ && !stream) await micOpen() }
+function micFree() { holds = Math.max(0, holds - 1); if (!holds && !talking && !opening) micClose() }
+
 async function start() {
   if (on) return
   if (!store.get('name')) return settings()
@@ -92,10 +98,11 @@ async function start() {
   mesh.onAudio = (s, b, q, p) => { if (!talking) jitter.audio(s, b, q, p, performance.now()) }
   mesh.onEnd = (s, b, n) => jitter.end(s, b, n)
   net = new NetLink(mesh, c.topic, window.VETEL_BROKERS); mesh.add(net)
+  trip = new Trip(mesh, { open: micHold, close: micFree, idle: () => !talking && !opening && !jitter.busy })
   on = true; awake(); mesh.sendPresence(store.get('name')); draw()
 }
 function stop() {
-  release(); on = false; net?.close(); locals.forEach(l => l.close()); locals = []; jitter.reset()
+  release(); on = false; trip?.close(); trip = null; net?.close(); locals.forEach(l => l.close()); locals = []; jitter.reset()
   micClose(); ctx?.close(); ctx = null; wake?.release?.(); wake = null; draw()
 }
 async function awake() { try { wake = await navigator.wakeLock?.request('screen') } catch { } }
@@ -107,7 +114,7 @@ async function retune() {
   release(); jitter.reset()
   const f = freq, c = await chan()
   if (f !== freq || !on) return
-  mesh.setChannel(c); net.retune(c.topic)
+  trip.reset(); mesh.setChannel(c); net.retune(c.topic)
   setTimeout(() => on && mesh.sendPresence(store.get('name')), 500)
 }
 let opening = 0, tries = 0
@@ -116,8 +123,8 @@ async function press() {
   if (talking || opening || jitter.busy) { navigator.vibrate?.([30, 40, 30]); return }
   const mine = opening = ++tries
   draw()
-  try { await micOpen() } catch { if (opening === mine) opening = 0; micClose(); notice = 'Nem érem el a mikrofont. Engedélyezd a böngészőben.'; return draw() }
-  if (opening !== mine || !on) { if (!opening) micClose(); return } // kozben elengedte
+  try { if (!stream) await micOpen() } catch { if (opening === mine) opening = 0; micClose(); notice = 'Nem érem el a mikrofont. Engedélyezd a böngészőben.'; return draw() }
+  if (opening !== mine || !on) { if (!opening && !holds) micClose(); return } // kozben elengedte
   opening = 0; notice = ''
   navigator.vibrate?.(25)
   pend = []; pos = acc = cnt = seq = 0; agc = 3; enc = new Adpcm(); fx = new Fx(); burst = mesh.newBurst(); talking = true; draw()
@@ -126,7 +133,7 @@ function release() {
   if (opening) { opening = 0; draw(); return }
   if (!talking) return
   talking = false; level = 0
-  micClose()
+  if (!holds) micClose()
   for (const f of Fx.roger()) mesh.sendAudio(burst, seq++, enc.encode(f), performance.now())
   mesh.sendEnd(burst, seq); draw()
 }
@@ -149,7 +156,7 @@ function draw() {
   document.body.classList.toggle('on', on); document.body.classList.toggle('tx', talking)
   $('power').textContent = on ? 'Kikapcsolás' : 'Bekapcsolás'
   $('freq').textContent = text(freq); dial.setAttribute('aria-valuenow', freq); dial.setAttribute('aria-valuetext', text(freq))
-  $('status').textContent = notice || (!on ? 'Kikapcsolva' : !net.up && !locals.length ? 'Nincs net, az üzenetet megőrzöm' : ps.length ? ps.length + ' társ a csatornán' : 'Várom a többieket')
+  $('status').textContent = notice || (!on ? 'Kikapcsolva' : !net.up && !locals.length && !trip.count ? 'Nincs net, az üzenetet megőrzöm' : ps.length ? ps.length + ' társ' + (trip.count ? `, ebből ${trip.count} net nélkül is` : ' a csatornán') : 'Várom a többieket')
   $('who').textContent = !on ? '' : talking ? 'Te beszélsz' : sp ? (mesh.peers.get(sp)?.name || 'Valaki') + ' beszél' : mesh.outbox.length ? 'Üzenet megőrizve, leadom, ha lesz valaki' : 'Szabad a csatorna'
   $('people').textContent = ps.map(p => p.name).join(', ')
   $('big').textContent = !on ? 'Bekapcsolás' : talking ? 'Adás' : opening ? 'Várj' : 'Beszéd'
@@ -216,28 +223,45 @@ function step(msg, a, fa, b, fb) {
   $('msg').textContent = msg
   for (const [id, t, f] of [['a', a, fa], ['b', b, fb]]) { $(id).hidden = !t; $(id).textContent = t || ''; $(id).onclick = f }
 }
-const linked = ok => { if (ok) { camOff(); $('qr').hidden = true; step('Összekapcsolva. Mehet a beszéd.', pair === 'host' ? 'Következő társ' : null, host) } }
+const linked = ok => { if (ok) {
+  trip?.enable(); camOff(); $('qr').hidden = true; step('Összekapcsolva. Mehet a beszéd.', pair === 'host' ? 'Következő társ' : null, host) } }
 const fail = e => { console.error(e); $('qr').hidden = true; step('Ez nem sikerült. Kezdjétek újra.', 'Újra', intro) }
 export function hostGot(code) {
   const l = new LocalLink(mesh, false, linked); locals.push(l); l.open = true
-  return micOpen().then(() => l.answer(code)).finally(micClose).then(t => { show(t); step('Most ő olvassa be ezt a kódot.', 'Következő társ', host); return t }).catch(fail)
+  return micHold().then(() => l.answer(code)).finally(micFree).then(t => { show(t); step('Most ő olvassa be ezt a kódot.', 'Következő társ', host); return t }).catch(fail)
 }
 function host() { pair = 'host'; step('Olvasd be a társad telefonján látható kódot.'); scan(hostGot) }
 let joining
 export function join() {
   pair = 'join'; joining = new LocalLink(mesh, true, linked); locals.push(joining); joining.open = true
   step('Készül a kód.')
-  return micOpen().then(() => joining.offer()).finally(micClose).then(t => { show(t); step('Ezt a kódot olvassa be a központ. Ha megvan, olvasd be az övét.', 'Beolvasom az övét', () => { step('Olvasd be a központ kódját.'); scan(joinGot) }); return t }).catch(fail)
+  return micHold().then(() => joining.offer()).finally(micFree).then(t => { show(t); step('Ezt a kódot olvassa be a központ. Ha megvan, olvasd be az övét.', 'Beolvasom az övét', () => { step('Olvasd be a központ kódját.'); scan(joinGot) }); return t }).catch(fail)
 }
 export function joinGot(code) { step('Kapcsolódás.'); setTimeout(() => $('msg').textContent === 'Kapcsolódás.' && fail(new Error('timeout')), 15000); return joining.accept(code).catch(fail) }
 function intro() {
   camOff(); $('qr').hidden = true
   step('Egyikőtök kapcsolja be a hotspotot, a többiek csatlakozzanak rá Wi-Fin. Ő lesz a központ, vele mindenki egyszer összeolvassa a kódját.', 'Én vagyok a központ', host, 'Csatlakozom', join)
 }
-$('offline').onclick = async () => { if (!on) await start(); if (!on) return; intro(); $('pair').showModal() }
+// ---- tura mod
+let tripUi = 0
+function tripDraw() {
+  if (!on) return $('trip').close()
+  const ps = [...mesh.peers.entries()].filter(([, p]) => performance.now() - p.seen < 16000)
+  $('triplist').innerHTML = ''
+  for (const [id, p] of ps) { const li = document.createElement('li'); li.textContent = p.name + (trip.has(id) ? ': összekapcsolva' : ': várom'); li.className = trip.has(id) ? 'ok' : ''; $('triplist').append(li) }
+  $('tripmsg').textContent = !ps.length ? 'Még senkit nem látok. Mindenki ugyanazon a frekvencián van?' : trip.count >= ps.length ? `Mind a ${ps.length} társsal megvan. Indulhattok.` : `${trip.count} / ${ps.length} összekapcsolva`
+}
+$('offline').onclick = async () => {
+  if (!on) await start()
+  if (!on) return
+  $('trip').showModal(); tripDraw(); tripUi = setInterval(tripDraw, 400); trip.begin()
+}
+$('tripclose').onclick = () => $('trip').close()
+$('trip').onclose = () => { clearInterval(tripUi); trip?.settle() }
+$('tripqr').onclick = () => { $('trip').close(); intro(); $('pair').showModal() }
 $('pairclose').onclick = () => $('pair').close()
 $('pair').onclose = camOff
-window.vetel = { join, hostGot, joinGot, press, release, state: () => ({ on, talking, busy: jitter.busy, peers: on ? mesh.live(performance.now()) : [], net: net?.up, locals: locals.length, level, kept: mesh?.outbox.length }) }
+window.vetel = { get trip() { return trip }, join, hostGot, joinGot, press, release, state: () => ({ on, talking, busy: jitter.busy, peers: on ? mesh.live(performance.now()) : [], net: net?.up, locals: locals.length, trip: trip?.count, netUp: net?.up, level, kept: mesh?.outbox.length }) }
 
 ticks(); draw()
 if (!store.get('name')) settings()

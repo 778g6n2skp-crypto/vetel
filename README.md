@@ -25,5 +25,5 @@ Az `android/app/friends.keystore` nem titkos kulcs, áruházi kiadáshoz sajáto
 
 ## Webapp
 A `web/` mappában van: `npm install`, `npm run build`, `npm test`. A kész oldal a `gh-pages` ágon van.
-Neten nyilvános MQTT-közvetítőkön megy, a hang végig titkosított. Térerő nélkül közös hotspoton, QR-kódos párosítással.
-Nem kapcsolódik a Bluetoothos appokhoz, mert azok más úton beszélnek.
+Neten nyilvános MQTT-közvetítőkön megy, a hang végig titkosított. Térerő nélkül közös hotspoton (Túra mód): induláskor, amíg van net, a telefonok maguktól összekapcsolódnak.
+Neten a telepített appokkal is hallják egymást, Bluetoothon nem.

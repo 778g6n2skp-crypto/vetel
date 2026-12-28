@@ -1,5 +1,5 @@
 // Ugyanaz a csomagformatum, mint az Android- es iPhone-valtozatban.
-export const AUDIO = 1, END = 2, PRESENCE = 3, HELLO = 4, HEADER = 20, TAG = 16, MAX_TTL = 6, FRAME = 240
+export const AUDIO = 1, END = 2, PRESENCE = 3, HELLO = 4, SIGNAL = 5, HEADER = 20, TAG = 16, MAX_TTL = 6, FRAME = 240
 const te = new TextEncoder(), td = new TextDecoder()
 const sha = async b => new Uint8Array(await crypto.subtle.digest('SHA-256', b))
 
@@ -24,7 +24,7 @@ function head(type, ttl, tag, s, b, q) {
 export const hello = id => head(HELLO, 0, 0, id, 0, 0)
 
 export function parse(p) {
-  if (p.length < HEADER || p[0] !== 1 || p[1] < 1 || p[1] > 4 || p[2] > MAX_TTL) return null
+  if (p.length < HEADER || p[0] !== 1 || p[1] < 1 || p[1] > 5 || p[2] > MAX_TTL) return null
   if (p[1] !== HELLO && p.length < HEADER + TAG) return null
   const v = new DataView(p.buffer, p.byteOffset, p.length)
   return { type: p[1], ttl: p[2], tag: v.getInt32(4), sender: v.getInt32(8), burst: v.getInt32(12), seq: v.getInt32(16) }
@@ -144,7 +144,7 @@ export class Jitter {
 /** link: {send(bytes), central, net}. net: internetes kapcsolat, sok tarssal egyszerre. */
 export class Mesh {
   links = new Map(); peers = new Map(); seen = new Set(); viaNet = new Map(); out = Promise.resolve(); in = Promise.resolve()
-  onAudio = () => { }; onEnd = () => { }; outbox = []; nextAt = 0
+  onSignal = () => { }; near = new Map(); onAudio = () => { }; onEnd = () => { }; outbox = []; nextAt = 0
   constructor(ch) {
     this.ch = ch
     const r = crypto.getRandomValues(new Int32Array(2)); this.id = r[0] || 1; this.burst = r[1]
@@ -171,6 +171,7 @@ export class Mesh {
     }
   }
   sendEnd(b, n) { this.#send(END, b, n, new Uint8Array(0)) }
+  sendSignal(d) { this.#send(SIGNAL, this.newBurst(), 0, d) }
   sendPresence(n) { this.#send(PRESENCE, this.newBurst(), 0, te.encode([...n].slice(0, 20).join(''))) }
   #send(t, b, q, d) {
     const ch = this.ch
@@ -195,13 +196,14 @@ export class Mesh {
     if (p.ttl > 1) {
       const f = raw.slice(); f[2]--
       for (const [l, id] of this.links) {
-        if (l === from || (id && id === p.sender) || (l.net && (from.net || now - (this.viaNet.get(p.sender) ?? -1e9) < 15000))) continue
+        if (l === from || (id && (id === p.sender || this.near.get(p.sender)?.has(id))) || (l.net && (from.net || now - (this.viaNet.get(p.sender) ?? -1e9) < 15000))) continue
         l.send(f)
       }
     }
     if (!body || ch !== this.ch) return
     if (p.type === AUDIO) { const a = Adpcm.decode(body); if (a) this.onAudio(p.sender, p.burst, p.seq, a) }
     else if (p.type === END) this.onEnd(p.sender, p.burst, p.seq)
+    else if (p.type === SIGNAL) this.onSignal(p.sender, body)
     else this.peers.set(p.sender, { name: td.decode(body), seen: now, net: !!from.net })
   }
 }
