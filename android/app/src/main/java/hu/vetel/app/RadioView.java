@@ -45,7 +45,7 @@ final class RadioView extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight() - bottom, m = 20 * d;
-        Typeface mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD), sans = Typeface.create("sans-serif-medium", 0);
+        Typeface mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD), sans = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         float y = top + 14 * d;
         text(c, on ? "Kikapcsolás" : "Bekapcsolás", m, y + 24 * d, 16 * d, TXT, Paint.Align.LEFT, sans, w / 2);
         text(c, "Beállítások", w - m, y + 24 * d, 16 * d, TXT, Paint.Align.RIGHT, sans, w / 2);

@@ -39,7 +39,10 @@ public final class MainActivity extends Activity implements RadioView.Actions {
             l.add(Manifest.permission.BLUETOOTH_SCAN);
             l.add(Manifest.permission.BLUETOOTH_CONNECT);
             l.add(Manifest.permission.BLUETOOTH_ADVERTISE);
-        } else l.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        } else {
+            l.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            l.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
         List<String> miss = new ArrayList<>();
         for (String s : l) if (checkSelfPermission(s) != PackageManager.PERMISSION_GRANTED) miss.add(s);
         return miss.toArray(new String[0]);
