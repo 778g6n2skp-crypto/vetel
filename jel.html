@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vétel: hangjel</title><meta name="theme-color" content="#23403a"><meta name="robots" content="noindex"><link rel="icon" href="icon.png">
+<style>
+:root{--body:#23403a;--edge:#19302b;--lcd:#d5ddb8;--ink:#1b2a20;--key:#f0be3c;--txt:#e9ede0;--live:#e4572e;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:520px;min-height:100dvh;background:var(--body);color:var(--txt);font:500 16px/1.4 system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;user-select:none;-webkit-user-select:none}
+button,select{font:inherit;color:inherit;min-height:48px;border-radius:8px;border:1px solid #6e7a66;background:var(--edge);padding:8px 12px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+#lcd{background:#8e987f;color:var(--ink);border-radius:10px;padding:14px 16px;min-height:150px}.on #lcd{background:var(--lcd)}
+#status{font-size:15px}#msg{font-size:30px;line-height:1.2;font-weight:700;margin:8px 0 4px;min-height:36px;overflow-wrap:anywhere}#sub{font-size:15px;min-height:21px}
+#bar{height:8px;background:#1b2a2029;margin-top:10px}#bar i{display:block;height:100%;width:0;background:var(--ink)}
+.row{display:flex;gap:10px}.row label{flex:1;font-size:14px}.row select{width:100%;margin-top:4px;font-size:16px}
+#go{background:var(--key);border-color:var(--key);color:var(--ink);font-size:19px;min-height:58px}.on #go{background:none;color:var(--txt);border-color:#6e7a66;font-size:16px;min-height:48px}
+#send{display:grid;grid-template-columns:1fr 1fr;gap:10px}#send button{min-height:62px;font-size:17px}.on #send button{background:var(--key);border-color:var(--key);color:var(--ink)}body:not(.on) #send button,.tx #send button{opacity:.45}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px}.chk input{width:22px;height:22px;accent-color:var(--key)}
+ul{list-style:none;margin:0;padding:0;font-size:15px;font-weight:400}li{padding:6px 0;border-top:1px solid #6e7a6666}a{color:inherit}
+</style></head><body>
+<section id="lcd"><div id="status" role="status">Kikapcsolva</div><div id="msg" aria-live="assertive"></div><div id="sub"></div><div id="bar"><i></i></div></section>
+<button id="go">Bekapcsolás</button>
+<div class="row"><label>Én vagyok<select id="who"></select></label><label>Csatorna<select id="ch"></select></label></div>
+<div id="send"></div>
+<label class="chk"><input type="checkbox" id="relay" checked>Továbbadom, amit hallok, így messzebbre jut</label>
+<ul id="log"></ul>
+<a href="./">Vissza a rádióhoz</a>
+<script type="module" src="jel.js"></script></body></html>
