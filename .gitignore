@@ -3,3 +3,5 @@ out/
 .gradle/
 ios/*.xcodeproj
 ios/Info.plist
+node_modules/
+web/dist/

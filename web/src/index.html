@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Vétel</title><meta name="theme-color" content="#23403a"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Vétel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--body:#23403a;--edge:#19302b;--lcd:#d5ddb8;--ink:#1b2a20;--key:#f0be3c;--txt:#e9ede0;--live:#e4572e;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--body);color:var(--txt);font:500 16px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+nav{display:flex;justify-content:space-between;padding:6px 14px}
+nav button{padding:0 6px}
+#lcd{margin:4px 20px 16px;padding:14px 16px;border-radius:10px;background:#8e987f;color:var(--ink)}.on #lcd{background:var(--lcd)}
+#freq{font:700 min(17vw,9.5vh,72px)/1.25 ui-monospace,Menlo,monospace;text-align:center}
+#meter{display:flex;gap:4px;margin:4px 0 10px}#meter i{flex:1;height:8px;background:var(--ink);opacity:.16}#meter .lit{opacity:1}
+#who{font-size:17px;min-height:1.35em}#people{font-size:14px;min-height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dial{position:relative;height:74px;flex:none;background:var(--edge);overflow:hidden;touch-action:none;cursor:ew-resize}
+#dial:after{content:"";position:absolute;left:50%;top:0;width:3px;height:40px;margin-left:-1.5px;background:var(--key)}
+#dial b{position:absolute;top:10px;width:50px;margin-left:-25px;text-align:center;font:700 14px ui-monospace,Menlo,monospace;padding-top:32px}
+#dial b:before{content:"";position:absolute;left:24px;top:0;width:2px;height:14px;background:var(--txt);opacity:.5}#dial .big:before{height:24px;opacity:1}
+main{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+#ptt{width:min(72cqw,86cqh,340px);aspect-ratio:1;border-radius:50%;background:#6e7a66;color:var(--ink);box-shadow:0 0 0 10px var(--edge);touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.on #ptt{background:var(--key)}.tx #ptt{background:var(--live);color:#fff;transform:scale(.97)}
+#big{font-size:30px}
+dialog{border:0;border-radius:14px;padding:20px;width:min(92vw,400px);max-height:92dvh;overflow:auto;background:#f3f5ea;color:var(--ink);color-scheme:light}
+dialog::backdrop{background:#0b1714b3}
+dialog h2{margin:0 0 12px;font-size:20px}label{display:block;margin:0 0 14px}label small{display:block;font-weight:400}
+input{font:inherit;width:100%;padding:11px;margin-top:4px;border:1px solid #6e7a66;border-radius:8px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.row button{flex:1 1 130px;border-radius:8px;padding:10px 14px;border:1px solid #6e7a66}.row .go{background:var(--body);border-color:var(--body);color:var(--txt)}
+#qr svg{display:block;width:100%;height:auto;margin-top:12px}#video{display:block;width:100%;margin-top:12px;border-radius:8px;background:#000}
+</style></head><body>
+<nav><button id="power">Bekapcsolás</button><button id="offline">Térerő nélkül</button><button id="settings">Beállítások</button></nav>
+<section id="lcd"><div id="status" role="status"></div><div id="freq"></div><div id="meter" aria-hidden="true"></div><div id="who"></div><div id="people"></div></section>
+<div id="dial" role="slider" tabindex="0" aria-label="Frekvencia" aria-valuemin="0" aria-valuemax="99"><div id="ticks"></div></div>
+<main><button id="ptt"><span id="big"></span><span id="small"></span></button></main>
+<dialog id="set"><form id="setform" method="dialog"><h2>Beállítások</h2>
+<label>Neved<input id="name" required maxlength="20" autocomplete="nickname"></label>
+<label>Csoportkód<small>Mindenkinél legyen ugyanaz. Válassz olyat, amit idegen nem talál ki.</small><input id="code" required minlength="6" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+<div class="row"><button type="button" id="setcancel">Mégse</button><button class="go">Mentés</button></div></form></dialog>
+<dialog id="pair"><h2>Térerő nélkül</h2><div id="msg"></div><div id="qr" hidden></div><video id="video" playsinline muted hidden></video>
+<div class="row"><button class="go" id="a"></button><button id="b"></button></div><div class="row"><button id="pairclose">Bezárás</button></div></dialog>
+<script type="module" src="app.js"></script></body></html>

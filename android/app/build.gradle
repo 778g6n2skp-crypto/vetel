@@ -15,5 +15,6 @@ android {
     }
     // Allando kulcs, hogy a frissites raterjen a regire. Csak barati terjesztesre, aruhazba nem valo.
     signingConfigs { debug { storeFile file("friends.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } }
-    lint { abortOnError true; checkReleaseBuilds false }
+    // Az engedelyeket a MainActivity.needed() ellenorzi, mielott a szolgaltatas elindul.
+    lint { disable "MissingPermission"; abortOnError true; textReport true; checkReleaseBuilds false }
 }

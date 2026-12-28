@@ -22,3 +22,8 @@ fiók megbízhatónak jelölése; majd Adatvédelem és biztonság, Fejlesztői 
 ## Fejlesztőknek
 A csomagformátum két helyen van meg: `android/.../core/*.java` és `ios/Sources/Core.swift`. A `tests/vectors.txt` ellenőrzi, hogy egyeznek.
 Az `android/app/friends.keystore` nem titkos kulcs, áruházi kiadáshoz sajátot kell készíteni.
+
+## Webapp
+A `web/` mappában van: `npm install`, `npm run build`, `npm test`. A kész oldal a `gh-pages` ágon van.
+Neten nyilvános MQTT-közvetítőkön megy, a hang végig titkosított. Térerő nélkül közös hotspoton, QR-kódos párosítással.
+Nem kapcsolódik a Bluetoothos appokhoz, mert azok más úton beszélnek.
