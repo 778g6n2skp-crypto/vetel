@@ -27,3 +27,6 @@ Az `android/app/friends.keystore` nem titkos kulcs, áruházi kiadáshoz sajáto
 A `web/` mappában van: `npm install`, `npm run build`, `npm test`. A kész oldal a `gh-pages` ágon van.
 Neten nyilvános MQTT-közvetítőkön megy, a hang végig titkosított. Térerő nélkül közös hotspoton (Túra mód): induláskor, amíg van net, a telefonok maguktól összekapcsolódnak.
 Neten a telepített appokkal is hallják egymást, Bluetoothon nem.
+
+### Hangjel (kísérlet)
+`web/src/modem.js`: 2-4 kHz-es csipogás (chirp), 2 mp alatt 8 bit: ki és mit üzen. Teszt: `node modem.test.mjs`, `node jel.test.mjs`.
