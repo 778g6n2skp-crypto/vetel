@@ -33,14 +33,14 @@ input{font:inherit;width:100%;padding:11px;margin-top:4px;border:1px solid #6e7a
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.row button{flex:1 1 130px;border-radius:8px;padding:10px 14px;border:1px solid #6e7a66}.row .go{background:var(--body);border-color:var(--body);color:var(--txt)}
 #qr svg{display:block;width:100%;height:auto;margin-top:12px}#video{display:block;width:100%;margin-top:12px;border-radius:8px;background:#000}
 </style></head><body>
-<nav><button id="power">Bekapcsolás</button><button id="offline">Térerő nélkül</button><button id="settings">Beállítások</button></nav>
+<nav><button id="power">Bekapcsolás</button><button id="offline">Hotspot</button><button id="settings">Beállítások</button></nav>
 <section id="lcd"><div id="status" role="status"></div><div id="freq"></div><div id="meter" aria-hidden="true"></div><div id="who"></div><div id="people"></div></section>
 <div id="dial" role="slider" tabindex="0" aria-label="Frekvencia" aria-valuemin="0" aria-valuemax="99"><div id="ticks"></div></div>
 <main><button id="ptt"><span id="big"></span><span id="small"></span></button></main>
 <dialog id="set"><form id="setform" method="dialog"><h2>Beállítások</h2>
 <label>Neved<input id="name" required maxlength="20" autocomplete="nickname"></label>
-<label>Csoportkód<small>Mindenkinél legyen ugyanaz. Válassz olyat, amit idegen nem talál ki.</small><input id="code" required minlength="6" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+<label>Csoportkód<small>Nem kötelező. Nélküle bárki hallhat, aki ugyanerre a frekvenciára áll.</small><input id="code" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
 <div class="row"><button type="button" id="setcancel">Mégse</button><button class="go">Mentés</button></div></form></dialog>
-<dialog id="pair"><h2>Térerő nélkül</h2><div id="msg"></div><div id="qr" hidden></div><video id="video" playsinline muted hidden></video>
+<dialog id="pair"><h2>Net nélkül, hotspoton</h2><div id="msg"></div><div id="qr" hidden></div><video id="video" playsinline muted hidden></video>
 <div class="row"><button class="go" id="a"></button><button id="b"></button></div><div class="row"><button id="pairclose">Bezárás</button></div></dialog>
 <script type="module" src="app.js"></script></body></html>
