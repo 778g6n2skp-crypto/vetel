@@ -10,10 +10,13 @@ enum Proto {
     struct Channel {
         let key: [UInt8]
         let tag: Int32
+        let topic: String
         init(freq: String, code: String) {
             let c = code.precomposedStringWithCanonicalMapping
             key = Array(SHA256.hash(data: Data("VETEL1|\(freq)|\(c)".utf8)))
-            tag = Proto.int(Array(SHA256.hash(data: Data(Array("tag|".utf8) + key))), 0)
+            let h = Array(SHA256.hash(data: Data(Array("tag|".utf8) + key)))
+            tag = Proto.int(h, 0)
+            topic = "vetel1/" + h[4..<20].map { String(format: "%02x", $0) }.joined()
         }
     }
 
@@ -169,7 +172,7 @@ final class Jitter {
     func pull(now: Double) -> [Int16]? {
         guard busy else { return nil }
         if !playing {
-            if buf.count < 6 && total < 0 && now - started < 0.4 { return nil }
+            if buf.count < 10 && total < 0 && now - started < 0.6 { return nil }
             playing = true
         }
         if tailPos >= 0 { return nextTail() }
@@ -243,12 +246,19 @@ struct Fx {
 
 protocol MeshLink: AnyObject {
     var isCentral: Bool { get }
+    /// true, ha internetes ut, sok tarssal egyszerre
+    var isNet: Bool { get }
     func send(_ p: [UInt8])
 }
 
+extension MeshLink { var isNet: Bool { false } }
+
 /// Csomagok kiszurese, megfejtese es tovabbadasa. Csak a radio sorarol hivhato.
 final class Mesh {
-    struct Peer { var name: String; var hops: Int; var seen: Double }
+    struct Peer { var name: String; var hops: Int; var seen: Double; var net: Bool }
+    /// Amit senki nem hallott, megorizzuk, es leadjuk, ha lesz valaki hallotavon.
+    private struct Kept { let burst: Int32; let at: Double; var packets: [[UInt8]] = []; var ended = false; var pos = 0 }
+    private var outbox: [Kept] = [], nextAt = 0.0, viaNet: [Int32: Double] = [:]
     let myId: Int32
     private(set) var channel: Proto.Channel
     private var links: [(link: MeshLink, id: Int32)] = []
@@ -264,7 +274,7 @@ final class Mesh {
         self.burst = burst
     }
 
-    func setChannel(_ c: Proto.Channel) { channel = c; peers = [:] }
+    func setChannel(_ c: Proto.Channel) { channel = c; peers = [:]; viaNet = [:]; outbox = [] }
 
     func addLink(_ l: MeshLink) {
         links.append((l, 0))
@@ -280,7 +290,27 @@ final class Mesh {
     func name(of id: Int32) -> String { peers[id]?.name ?? "" }
 
     func newBurst() -> Int32 { burst = burst &+ 1; return burst }
-    func sendAudio(_ b: Int32, _ seq: Int, _ d: [UInt8]) { originate(Proto.audio, b, seq, d) }
+    func sendAudio(_ b: Int32, _ seq: Int, _ d: [UInt8], now: Double) {
+        if seq == 0 && livePeers(now: now).isEmpty {
+            if outbox.count >= 5 { outbox.removeFirst() }
+            outbox.append(Kept(burst: b, at: now))
+        }
+        originate(Proto.audio, b, seq, d)
+    }
+    var kept: Int { outbox.count }
+
+    /// Surun hivando, ha epp senki nem beszel. Valos idoben adja le a megorzott uzeneteket.
+    func pump(now: Double) {
+        outbox.removeAll { $0.ended && $0.pos == 0 && now - $0.at > 7200 }
+        guard let k = outbox.first, k.ended, !livePeers(now: now).isEmpty else { return }
+        if now - nextAt > 0.5 { nextAt = now + 0.7 }
+        guard now >= nextAt else { return }
+        let p = k.packets[k.pos]
+        outbox[0].pos += 1
+        nextAt += 0.028
+        if k.pos + 1 >= k.packets.count { outbox.removeFirst(); nextAt += 1.5 }
+        for l in targets(except: nil) { l.send(p) }
+    }
     func sendEnd(_ b: Int32, _ count: Int) { originate(Proto.end, b, count, []) }
     func sendPresence(_ name: String) {
         var n = name
@@ -290,6 +320,10 @@ final class Mesh {
 
     private func originate(_ t: UInt8, _ b: Int32, _ q: Int, _ body: [UInt8]) {
         guard let p = Proto.seal(channel, t, myId, b, Int32(q), body) else { return }
+        if t != Proto.presence, let i = outbox.indices.last, outbox[i].burst == b, !outbox[i].ended {
+            outbox[i].packets.append(p)
+            outbox[i].ended = t == Proto.end
+        }
         for l in targets(except: nil) { l.send(p) }
     }
 
@@ -313,6 +347,7 @@ final class Mesh {
             if !from.isCentral { from.send(Proto.helloPacket(myId)) }
             return
         }
+        if from.isNet { viaNet[p.sender] = now }
         let k = "\(p.sender):\(p.burst):\(p.seq):\(p.type)"
         guard seen.insert(k).inserted else { return }
         order.append(k)
@@ -328,7 +363,8 @@ final class Mesh {
         if p.ttl > 1 {
             var f = raw
             f[2] = UInt8(p.ttl - 1)
-            for l in targets(except: from) { l.send(f) }
+            let online = from.isNet || now - (viaNet[p.sender] ?? -1000) < 15
+            for l in targets(except: from) where !l.isNet || !online { l.send(f) }
         }
         guard let b = body else { return }
         switch p.type {
@@ -337,7 +373,7 @@ final class Mesh {
         case Proto.end:
             onEnd(p.sender, p.burst, Int(p.seq))
         default:
-            peers[p.sender] = Peer(name: String(decoding: b, as: UTF8.self), hops: Proto.maxTTL - p.ttl, seen: now)
+            peers[p.sender] = Peer(name: String(decoding: b, as: UTF8.self), hops: Proto.maxTTL - p.ttl, seen: now, net: from.isNet)
         }
     }
 }

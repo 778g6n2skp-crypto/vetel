@@ -4,7 +4,7 @@ import java.util.TreeMap;
 
 /** Kisimitja a Bluetooth egyenetlenseget. Egyszerre egy beszelo szol. A pull() 30 ms hangot ad, vagy null-t, ha csend van. */
 public final class Jitter {
-    static final int PREBUFFER = 6, MAX_WAIT = 50;
+    static final int PREBUFFER = 10, MAX_WAIT = 50;
     private final TreeMap<Integer, short[]> buf = new TreeMap<>();
     private final short[][] tail;
     private int sender, burst, next, total, waited, tailPos;
@@ -57,7 +57,7 @@ public final class Jitter {
     public synchronized short[] pull(long now) {
         if (!active) return null;
         if (!playing) {
-            if (buf.size() < PREBUFFER && total < 0 && now - started < 400) return null;
+            if (buf.size() < PREBUFFER && total < 0 && now - started < 600) return null;
             playing = true;
         }
         if (tailPos >= 0) return nextTail();

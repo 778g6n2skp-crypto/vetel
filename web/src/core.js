@@ -144,22 +144,37 @@ export class Jitter {
 /** link: {send(bytes), central, net}. net: internetes kapcsolat, sok tarssal egyszerre. */
 export class Mesh {
   links = new Map(); peers = new Map(); seen = new Set(); viaNet = new Map(); out = Promise.resolve(); in = Promise.resolve()
-  onAudio = () => { }; onEnd = () => { }
+  onAudio = () => { }; onEnd = () => { }; outbox = []; nextAt = 0
   constructor(ch) {
     this.ch = ch
     const r = crypto.getRandomValues(new Int32Array(2)); this.id = r[0] || 1; this.burst = r[1]
   }
-  setChannel(c) { this.ch = c; this.peers.clear(); this.viaNet.clear() }
+  setChannel(c) { this.ch = c; this.peers.clear(); this.viaNet.clear(); this.outbox = [] }
   add(l) { this.links.set(l, 0); if (l.central) l.send(hello(this.id)) }
   remove(l) { this.links.delete(l) }
   live(now) { return [...this.peers.values()].filter(p => now - p.seen < 16000).sort((a, b) => a.name.localeCompare(b.name, 'hu')) }
   newBurst() { return this.burst = (this.burst + 1) | 0 }
-  sendAudio(b, q, d) { this.#send(AUDIO, b, q, d) }
+  sendAudio(b, q, d, now) {
+    if (!q && !this.live(now).length) { if (this.outbox.length >= 5) this.outbox.shift(); this.outbox.push({ b, at: now, packets: [], ended: false, pos: 0 }) }
+    this.#send(AUDIO, b, q, d)
+  }
+  /** Amit senki nem hallott, megorizzuk, es valos idoben leadjuk, ha lesz valaki. Surun hivando, ha epp senki nem beszel. */
+  pump(now) {
+    this.outbox = this.outbox.filter(k => !(k.ended && !k.pos && now - k.at > 7.2e6))
+    const k = this.outbox[0]
+    if (!k?.ended || !this.live(now).length) return
+    if (now - this.nextAt > 500) this.nextAt = now + 700
+    while (now >= this.nextAt) {
+      const p = k.packets[k.pos++]; this.nextAt += 28
+      for (const l of this.links.keys()) l.send(p)
+      if (k.pos >= k.packets.length) { this.outbox.shift(); this.nextAt += 1500; break }
+    }
+  }
   sendEnd(b, n) { this.#send(END, b, n, new Uint8Array(0)) }
   sendPresence(n) { this.#send(PRESENCE, this.newBurst(), 0, te.encode([...n].slice(0, 20).join(''))) }
   #send(t, b, q, d) {
     const ch = this.ch
-    this.out = this.out.then(async () => { const p = await seal(ch, t, this.id, b, q, d); for (const l of this.links.keys()) l.send(p) }).catch(console.error)
+    this.out = this.out.then(async () => { const p = await seal(ch, t, this.id, b, q, d); const k = this.outbox.at(-1); if (t !== PRESENCE && k?.b === b && !k.ended) { k.packets.push(p); k.ended = t === END } for (const l of this.links.keys()) l.send(p) }).catch(console.error)
   }
   receive(from, raw, now) { this.in = this.in.then(() => this.#got(from, raw, now)).catch(console.error) }
   async #got(from, raw, now) {

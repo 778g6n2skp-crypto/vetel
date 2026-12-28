@@ -20,6 +20,7 @@ public final class Proto {
     public static final class Channel {
         public final byte[] key;
         public final int tag;
+        public final String topic;
 
         public Channel(String freq, String code) {
             String c = java.text.Normalizer.normalize(code, java.text.Normalizer.Form.NFC);
@@ -27,7 +28,11 @@ public final class Proto {
             byte[] t = new byte[4 + key.length];
             System.arraycopy("tag|".getBytes(StandardCharsets.UTF_8), 0, t, 0, 4);
             System.arraycopy(key, 0, t, 4, key.length);
-            tag = ByteBuffer.wrap(sha(t)).getInt();
+            byte[] h = sha(t);
+            tag = ByteBuffer.wrap(h).getInt();
+            StringBuilder s = new StringBuilder("vetel1/");
+            for (int i = 4; i < 20; i++) s.append(Character.forDigit(h[i] >> 4 & 15, 16)).append(Character.forDigit(h[i] & 15, 16));
+            topic = s.toString();
         }
     }
 

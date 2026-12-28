@@ -34,7 +34,7 @@ const sees = (p, n) => p.waitForFunction(n => vetel.state().peers.length === n, 
 
 const a = await phone('Olivér'), c = await phone('Bence'), z = await phone('Idegen', undefined, 'másik kód')
 ok(await sees(a, 1) && await sees(c, 1), 'neten latjak egymast')
-const t0 = Date.now(); await talk(a, 100); ok(await hears(c), `neten megszolal, ${Date.now() - t0} ms`)
+ok(await a.evaluate(() => true), 'nyitva'); const t0 = Date.now(); await talk(a, 100); ok(await hears(c), `neten megszolal, ${Date.now() - t0} ms`)
 ok((await c.textContent('#who')) === 'Olivér beszél', 'kiirja, ki beszel')
 ok(!(await st(z)).busy && (await st(z)).peers.length === 0, 'mas csoportkod nem hallja')
 await a.waitForTimeout(700); await a.screenshot({ path: '/tmp/w1.png' }); await c.screenshot({ path: '/tmp/w2.png' })
@@ -44,6 +44,10 @@ await a.waitForTimeout(1500); const d = await a.locator('#dial').boundingBox()
 await a.mouse.move(200, d.y + 30); await a.mouse.down(); await a.mouse.move(200 - 14 * 7, d.y + 30, { steps: 9 }); await a.mouse.up()
 ok(await a.textContent('#freq') === '446.12', 'a tekero valt'); await c.waitForTimeout(500); await talk(c, 600); ok(!(await st(a)).busy, 'mas frekvencian nem hallja'); await c.mouse.up()
 
+const lone = await phone('Magányos', undefined, ''); await talk(lone, 1500); await lone.mouse.up(); await lone.waitForTimeout(400)
+ok((await st(lone)).kept === 1, 'ha senki sincs ott, megorzi az uzenetet')
+const late = await phone('Később', undefined, ''); const rx = await late.waitForFunction(() => vetel.state().busy && vetel.state().level > .02, null, { timeout: 12000 }).then(() => true, () => false)
+ok(rx, 'kod nelkul, csak frekvenciaval, a kesobb erkezo is megkapja'); await lone.waitForTimeout(2500); ok((await st(lone)).kept === 0, 'leadas utan kiurul')
 const none = ['ws://127.0.0.1:1'], h = await phone('Központ', none), j1 = await phone('Petra', none), j2 = await phone('Marci', none)
 for (const j of [j1, j2]) {
   const o = await j.evaluate(() => vetel.join()); if (j === j1) { console.log('     QR hossza', o.length); await j.click('#offline'); await j.evaluate(() => vetel.join()).then(x => j.o = x); await j.waitForTimeout(200); await j.screenshot({ path: '/tmp/w3.png' }) }

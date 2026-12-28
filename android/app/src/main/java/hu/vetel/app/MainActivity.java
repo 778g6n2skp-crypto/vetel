@@ -98,7 +98,7 @@ public final class MainActivity extends Activity implements RadioView.Actions {
         TextView t1 = new TextView(this); t1.setText("Neved, ezt látják a többiek");
         EditText name = new EditText(this); name.setSingleLine(); name.setText(VetelService.name(this));
         name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(20)});
-        TextView t2 = new TextView(this); t2.setText("Csoportkód. Mindenkinél legyen ugyanaz, így idegen nem hall titeket.");
+        TextView t2 = new TextView(this); t2.setText("Csoportkód, nem kötelező. Nélküle bárki hallhat, aki ugyanerre a frekvenciára áll.");
         EditText code = new EditText(this); code.setSingleLine(); code.setText(VetelService.code(this));
         l.addView(t1); l.addView(name); l.addView(t2); l.addView(code);
         ScrollView sc = new ScrollView(this); sc.addView(l);
@@ -125,11 +125,11 @@ public final class MainActivity extends Activity implements RadioView.Actions {
                 boolean loc = Build.VERSION.SDK_INT >= 31 || Build.VERSION.SDK_INT < 28
                         || getSystemService(LocationManager.class).isLocationEnabled();
                 v.status = !s.ble.problem.isEmpty() ? s.ble.problem : !s.voice.problem.isEmpty() ? s.voice.problem
-                        : !loc ? "Kapcsold be a helymeghatározást" : ps.isEmpty() ? "Keresem a többieket" : ps.size() + " társ hallótávon";
+                        : !loc ? "Kapcsold be a helymeghatározást" : ps.isEmpty() ? (s.net.up() ? "Várom a többieket" : "Nincs net, Bluetoothon keresek") : ps.size() + " társ a csatornán";
                 int sp = s.voice.jitter.speaker();
-                v.who = v.talking ? "Te beszélsz" : sp != 0 ? (s.mesh.nameOf(sp).isEmpty() ? "Valaki" : s.mesh.nameOf(sp)) + " beszél" : "Szabad a csatorna";
+                v.who = v.talking ? "Te beszélsz" : sp != 0 ? (s.mesh.nameOf(sp).isEmpty() ? "Valaki" : s.mesh.nameOf(sp)) + " beszél" : s.mesh.kept() > 0 ? "Üzenet megőrizve, leadom, ha lesz valaki" : "Szabad a csatorna";
                 StringBuilder b = new StringBuilder();
-                for (Mesh.Peer p : ps) b.append(b.length() > 0 ? ", " : "").append(p.name).append(p.hops > 0 ? " (" + p.hops + " közvetítővel)" : "");
+                for (Mesh.Peer p : ps) b.append(b.length() > 0 ? ", " : "").append(p.name).append(p.net ? "" : p.hops > 0 ? " (Bluetooth, " + p.hops + " közvetítővel)" : " (Bluetooth)");
                 v.people = b.toString();
             }
             v.invalidate();

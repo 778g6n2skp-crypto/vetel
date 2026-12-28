@@ -57,6 +57,7 @@ final class Voice {
     }
 
     private func tick() {
+        if !talking && !jitter.busy { mesh.pump(now: now()) }
         guard out.isRunning else { return }
         while queued < 4 {
             guard let f = jitter.pull(now: now()) else {
@@ -122,7 +123,7 @@ final class Voice {
             var f = Array(pending[0..<Adpcm.frame])
             pending.removeFirst(Adpcm.frame)
             level = fx.radio(&f)
-            mesh.sendAudio(burst, seq, enc.encode(f))
+            mesh.sendAudio(burst, seq, enc.encode(f), now: now())
             seq += 1
         }
         if seq >= 2000 { release() }
@@ -135,7 +136,7 @@ final class Voice {
         mic?.inputNode.removeTap(onBus: 0)
         mic?.stop()
         mic = nil
-        for f in Fx.roger() { mesh.sendAudio(burst, seq, enc.encode(f)); seq += 1 }
+        for f in Fx.roger() { mesh.sendAudio(burst, seq, enc.encode(f), now: now()); seq += 1 }
         mesh.sendEnd(burst, seq)
     }
 

@@ -57,9 +57,9 @@ final class Voice {
                     n += r;
                 }
                 level = fx.radio(b);
-                mesh.sendAudio(burst, seq++, enc.encode(b));
+                mesh.sendAudio(burst, seq++, enc.encode(b), SystemClock.elapsedRealtime());
             }
-            for (short[] r : Fx.roger()) mesh.sendAudio(burst, seq++, enc.encode(r));
+            for (short[] r : Fx.roger()) mesh.sendAudio(burst, seq++, enc.encode(r), SystemClock.elapsedRealtime());
         } catch (RuntimeException e) {
             Log.w("Vetel", "record", e);
             problem = "Nem érem el a mikrofont";

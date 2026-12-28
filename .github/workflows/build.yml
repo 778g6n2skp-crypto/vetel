@@ -16,8 +16,12 @@ jobs:
         with: { gradle-version: "8.10.2" }
       - name: Protokollteszt
         run: |
-          mkdir out && javac -encoding UTF-8 -d out android/app/src/main/java/hu/vetel/app/core/*.java tests/CoreTest.java
+          mkdir out && javac -encoding UTF-8 -d out android/app/src/main/java/hu/vetel/app/core/*.java tests/*.java
           java -cp out CoreTest
+      - name: Valodi kozvetitok probaja
+        continue-on-error: true
+        run: |
+          for b in broker.emqx.io broker.hivemq.com; do echo $b; java -cp out NetProbe tls $b:8883 || true; done
       - run: cd android && gradle --no-daemon assembleDebug
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk Vetel.apk
       - uses: actions/upload-artifact@v4
@@ -28,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Protokollteszt az Android-valtozattal szemben
-        run: swiftc ios/Sources/Core.swift tests/main.swift -o coretest && ./coretest
+        run: swiftc ios/Sources/Core.swift ios/Sources/NetLink.swift tests/main.swift -o coretest && ./coretest
       - run: brew install xcodegen && cd ios && xcodegen
       - run: |
           cd ios && xcodebuild -project Vetel.xcodeproj -scheme Vetel -configuration Release \

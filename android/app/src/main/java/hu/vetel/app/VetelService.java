@@ -12,6 +12,7 @@ public final class VetelService extends Service {
     static volatile VetelService on;
     Mesh mesh;
     BleNet ble;
+    NetLink net;
     Voice voice;
     private PowerManager.WakeLock wake;
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -44,6 +45,9 @@ public final class VetelService extends Service {
         voice = new Voice(mesh);
         ble = new BleNet(this, mesh);
         ble.start();
+        net = new NetLink(mesh, channel().topic, NetLink.BROKERS, true, SystemClock::elapsedRealtime);
+        mesh.addLink(net);
+        h.post(pump);
         wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vetel:radio");
         wake.acquire(12 * 3600 * 1000L);
         registerReceiver(btState, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
@@ -63,11 +67,20 @@ public final class VetelService extends Service {
     void channelChanged() {
         voice.release();
         voice.jitter.reset();
-        mesh.setChannel(channel());
+        Proto.Channel c = channel();
+        mesh.setChannel(c);
+        net.retune(c.topic);
         getSystemService(NotificationManager.class).notify(1, notification());
         h.removeCallbacks(presence);
         h.postDelayed(presence, 300);
     }
+
+    private final Runnable pump = new Runnable() {
+        @Override public void run() {
+            if (!voice.talking() && !voice.jitter.busy()) mesh.pump(SystemClock.elapsedRealtime());
+            h.postDelayed(this, mesh.kept() > 0 ? 10 : 200);
+        }
+    };
 
     private final Runnable presence = new Runnable() {
         @Override public void run() {
@@ -94,6 +107,7 @@ public final class VetelService extends Service {
         unregisterReceiver(btState);
         voice.close();
         ble.stop();
+        net.close();
         if (wake.isHeld()) wake.release();
         super.onDestroy();
     }

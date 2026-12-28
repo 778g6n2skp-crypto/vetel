@@ -39,10 +39,42 @@ let j = Jitter(tail: Fx.squelch())
 n[3].onAudio = { s, b, q, d in got += 1; j.audio(s, b, q, d, now: 0) }
 n[3].onEnd = { s, b, c in ends += 1; j.end(s, b, c) }
 let b = n[0].newBurst()
-for i in 0..<20 { n[0].sendAudio(b, i, e) }
+for i in 0..<20 { n[0].sendAudio(b, i, e, now: 0) }
 n[0].sendEnd(b, 20)
 check(got == 20 && ends == 1, "lancban atjut")
 var k = 0
 while j.pull(now: 0) != nil { k += 1 }
 check(k == 25 && !j.busy, "lejatszas")
+let w = Mesh(channel: ch, id: 71, burst: 1), z = Mesh(channel: ch, id: 72, burst: 1)
+var late = 0
+z.onAudio = { _, _, _, _ in late += 1 }
+let kb = w.newBurst()
+for i in 0..<20 { w.sendAudio(kb, i, e, now: 0) }
+w.sendEnd(kb, 20)
+let wx = L(true), zy = L(false)
+wx.peer = z; wx.other = zy; zy.peer = w; zy.other = wx
+z.addLink(zy)
+w.addLink(wx)
+z.sendPresence("Bence")
+var t = 1.0
+while t < 4 { w.pump(now: t); t += 0.01 }
+check(late == 20 && w.kept == 0, "megorzott uzenet utolag megerkezik")
+
+// Valodi kozvetitokon at. A halozat hibaja nem allitja meg a forditast, csak kiirjuk.
+let nq = DispatchQueue(label: "t")
+let nch = Proto.Channel(freq: "446.05", code: "proba\(UInt64.random(in: 0...UInt64.max))")
+let m1 = Mesh(channel: nch), m2 = Mesh(channel: nch)
+var over = 0
+var l1: NetLink!, l2: NetLink!
+nq.sync {
+    l1 = NetLink(queue: nq, mesh: m1, topic: nch.topic); l2 = NetLink(queue: nq, mesh: m2, topic: nch.topic)
+    m1.addLink(l1); m2.addLink(l2)
+    m2.onAudio = { _, _, _, _ in over += 1 }
+}
+for _ in 0..<40 { Thread.sleep(forTimeInterval: 0.5); if nq.sync(execute: { l1.up && l2.up }) { break } }
+Thread.sleep(forTimeInterval: 2)
+let nb = nq.sync { m1.newBurst() }
+for i in 0..<100 { nq.sync { m1.sendAudio(nb, i, e, now: 0) }; Thread.sleep(forTimeInterval: 0.03) }
+Thread.sleep(forTimeInterval: 2.5)
+print("neten atment (iPhone-kod): \(nq.sync { over })/100")
 print("MIND JO")

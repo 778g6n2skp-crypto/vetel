@@ -55,12 +55,12 @@ public class CoreTest {
         run();
         ok(n[5].m.peers(0).size() == 1 && n[5].m.peers(0).get(0).hops == 4, "6 telefonos lanc vegen latszik, 4 kozvetitovel");
         int b = n[0].m.newBurst(); sent = 0;
-        for (int i = 0; i < 50; i++) n[0].m.sendAudio(b, i, enc);
+        for (int i = 0; i < 50; i++) n[0].m.sendAudio(b, i, enc, 0);
         n[0].m.sendEnd(b, 50); run();
         ok(n[5].audio == 50 && n[5].ends == 1, "a lanc vegere minden hangkeret atjut, egyszer");
         ok(n[2].audio == 0, "a mas csatornan levo koztes telefon tovabbad, de nem hallja");
         ok(sent == 51 * 5, "kettos kapcsolaton sincs felesleges forgalom");
-        link(n[5], n[0]); int b2 = n[0].m.newBurst(); n[0].m.sendAudio(b2, 0, enc); run();
+        link(n[5], n[0]); int b2 = n[0].m.newBurst(); n[0].m.sendAudio(b2, 0, enc, 0); run();
         ok(n[5].audio == 51 && n[1].audio == 51, "korben sem ismetlodik");
         int k = 0; for (int t = 0; t < 200; t++) if (n[5].j.pull(1000) != null) k++;
         ok(k == 55 && !n[5].j.busy(), "lejatszas: 50 keret + recseges, utana csend");
@@ -70,9 +70,15 @@ public class CoreTest {
         j.end(9, 9, 8); k = 0; while (j.pull(0) != null) k++;
         ok(k == 13, "osszekevert es elveszett keret kezelese");
         j.audio(9, 9, 2, sine, 0); ok(!j.busy(), "elkesett csomag nem inditja ujra");
-        j.audio(9, 10, 0, sine, 0); k = 0; for (int t = 0; t < 300; t++) if (j.pull(500) != null) k++;
+        j.audio(9, 10, 0, sine, 0); k = 0; for (int t = 0; t < 300; t++) if (j.pull(700) != null) k++;
         ok(!j.busy(), "megszakadt adas magatol lezarul");
         ok(new Proto.Packet() != null && Proto.parse(new byte[5]) == null, "szemet csomag eldobva");
+        Node p1 = new Node(71, ch), p2 = new Node(72, ch);
+        int kb = p1.m.newBurst(); for (int i = 0; i < 20; i++) p1.m.sendAudio(kb, i, enc, 0); p1.m.sendEnd(kb, 20);
+        p1.m.pump(100); ok(p1.m.kept() == 1, "senki nincs a kozelben: az uzenet megmarad");
+        link(p1, p2); p2.m.sendPresence("Bence"); run();
+        for (long t = 1000; t < 4000; t += 10) { p1.m.pump(t); run(); }
+        ok(p2.audio == 20 && p2.ends == 1 && p1.m.kept() == 0, "amint valaki a kozelbe er, megkapja");
         System.out.println("MIND JO");
     }
 }

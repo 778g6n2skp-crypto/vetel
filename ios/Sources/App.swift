@@ -142,7 +142,7 @@ struct SettingsSheet: View {
         NavigationView {
             Form {
                 Section(footer: Text("Ezt látják a többiek.")) { TextField("Neved", text: $name) }
-                Section(footer: Text("Mindenkinél legyen ugyanaz, így idegen nem hall titeket.")) {
+                Section(footer: Text("Nem kötelező. Nélküle bárki hallhat, aki ugyanerre a frekvenciára áll.")) {
                     TextField("Csoportkód", text: $code).autocapitalization(.none).disableAutocorrection(true)
                 }
             }

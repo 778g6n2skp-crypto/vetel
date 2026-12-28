@@ -22,7 +22,7 @@ final class Radio: ObservableObject {
     private var held = false
 
     private final class Core {
-        let mesh: Mesh, ble: BleNet, voice: Voice
+        let mesh: Mesh, ble: BleNet, net: NetLink, voice: Voice
         var name: String
         var beacon: DispatchSourceTimer?
         init(_ q: DispatchQueue, _ ch: Proto.Channel, _ name: String) {
@@ -30,6 +30,8 @@ final class Radio: ObservableObject {
             mesh = Mesh(channel: ch)
             voice = Voice(queue: q, mesh: mesh)
             ble = BleNet(queue: q, mesh: mesh)
+            net = NetLink(queue: q, mesh: mesh, topic: ch.topic)
+            q.async { [mesh, net] in mesh.addLink(net) }
             mesh.onAudio = { [unowned self] s, b, n, p in if !voice.talking { voice.jitter.audio(s, b, n, p, now: now()) } }
             mesh.onEnd = { [unowned self] s, b, n in voice.jitter.end(s, b, n) }
             let t = DispatchSource.makeTimerSource(queue: q)
@@ -38,7 +40,7 @@ final class Radio: ObservableObject {
             t.resume()
             beacon = t
         }
-        func close() { beacon?.cancel(); voice.close(); ble.stop() }
+        func close() { beacon?.cancel(); voice.close(); ble.stop(); net.close() }
     }
 
     static func text(_ f: Int) -> String { String(format: "446.%02d", f) }
@@ -70,15 +72,16 @@ final class Radio: ObservableObject {
         q.async {
             let ps = c.mesh.livePeers(now: now())
             let t = c.voice.talking, l = c.voice.level, sp = c.voice.jitter.speaker
+            let up = c.net.up, kept = c.mesh.kept
             let nm = sp == 0 ? "" : c.mesh.name(of: sp)
             let bad = c.ble.problem.isEmpty ? c.voice.problem : c.ble.problem
             DispatchQueue.main.async {
                 guard self.core === c else { return }
                 self.talking = t
                 self.level = l
-                self.status = !bad.isEmpty ? bad : ps.isEmpty ? "Keresem a többieket" : "\(ps.count) társ hallótávon"
-                self.who = t ? "Te beszélsz" : sp != 0 ? (nm.isEmpty ? "Valaki" : nm) + " beszél" : "Szabad a csatorna"
-                self.people = ps.map { $0.hops > 0 ? "\($0.name) (\($0.hops) közvetítővel)" : $0.name }.joined(separator: ", ")
+                self.status = !bad.isEmpty ? bad : ps.isEmpty ? (up ? "Várom a többieket" : "Nincs net, Bluetoothon keresek") : "\(ps.count) társ a csatornán"
+                self.who = t ? "Te beszélsz" : sp != 0 ? (nm.isEmpty ? "Valaki" : nm) + " beszél" : kept > 0 ? "Üzenet megőrizve, leadom, ha lesz valaki" : "Szabad a csatorna"
+                self.people = ps.map { $0.net ? $0.name : $0.hops > 0 ? "\($0.name) (Bluetooth, \($0.hops) közvetítővel)" : "\($0.name) (Bluetooth)" }.joined(separator: ", ")
             }
         }
     }
@@ -105,6 +108,7 @@ final class Radio: ObservableObject {
             c.voice.release()
             c.voice.jitter.reset()
             c.mesh.setChannel(ch)
+            c.net.retune(ch.topic)
             c.name = n
             c.mesh.sendPresence(n)
         }
