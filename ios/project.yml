@@ -1,0 +1,26 @@
+name: Vetel
+options:
+  bundleIdPrefix: hu.vetel
+  deploymentTarget: { iOS: "15.0" }
+targets:
+  Vetel:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Vétel
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [audio, bluetooth-central, bluetooth-peripheral]
+        NSBluetoothAlwaysUsageDescription: A közeli barátaid telefonjához Bluetoothon kapcsolódik.
+        NSMicrophoneUsageDescription: Amíg nyomva tartod a gombot, a hangodat elküldi a csatornán lévőknek.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hu.vetel.app
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: "NO"
